@@ -1,0 +1,14 @@
+************************************* Invoked: Tue Dec 15 11:32:20 2026
+[0] Arguments: C:\Users\LENOVO L13\AppData\Local\Temp\WinGet\MSYS2.MSYS2.20260927\msys2-x86_64-20260927.exe, install, --confirm-command, --root, C:\msys64
+[23] Operations sanity check succeeded.
+[47] Using metadata cache from "C:/Users/LENOVO L13/AppData/Local/cache\\qt-installer-framework\\d75f1c19-3379-3717-ae8d-1404b51494a9"
+[48] Found 0 cached items.
+[71] Loaded control script ":/metadata/installer-config/control_js"
+[75] TargetDirectoryInUse : Error : The directory you selected already exists and contains an installation. Choose a different target for installation.
+************************************* Invoked: Tue Dec 15 11:39:33 2026
+[0] Arguments: C:\Users\LENOVO L13\AppData\Local\Temp\WinGet\MSYS2.MSYS2.20260927\msys2-x86_64-20260927.exe, install, --confirm-command, --root, C:\msys64
+[22] Operations sanity check succeeded.
+[29] Using metadata cache from "C:/Users/LENOVO L13/AppData/Local/cache\\qt-installer-framework\\d75f1c19-3379-3717-ae8d-1404b51494a9"
+[30] Found 0 cached items.
+[51] Loaded control script ":/metadata/installer-config/control_js"
+[52] TargetDirectoryInUse : Error : The directory you selected already exists and contains an installation. Choose a different target for installation.

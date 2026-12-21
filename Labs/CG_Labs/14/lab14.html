@@ -1,0 +1,353 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CG Lab 14 - Z Buffering</title>
+
+    <style>
+        body {
+            background: #202020;
+            color: white;
+            text-align: center;
+            font-family: Arial;
+        }
+
+        canvas {
+            background: black;
+            border: 2px solid white;
+        }
+
+        button, select {
+            padding: 10px;
+            margin: 8px;
+            cursor: pointer;
+        }
+
+        #info {
+            font-size: 16px;
+        }
+    </style>
+</head>
+
+<body>
+
+<h2>Computer Graphics Lab 14 - Z Buffering</h2>
+
+<canvas id="glCanvas" width="700" height="450"></canvas>
+
+<br>
+
+<button onclick="toggleDepth()">Enable / Disable Z-Buffer</button>
+
+<select id="depthFunction" onchange="changeDepthFunction()">
+    <option value="LESS">LESS</option>
+    <option value="LEQUAL">LEQUAL</option>
+    <option value="GREATER">GREATER</option>
+</select>
+
+<button onclick="toggleEqualDepth()">Equal Depth Test</button>
+
+<p id="info">Depth Testing: Enabled | Function: LESS</p>
+
+<script>
+
+// --------------------------------
+// WEBGL INITIALIZATION
+// --------------------------------
+
+const canvas = document.getElementById("glCanvas");
+
+const gl = canvas.getContext("webgl", {
+    depth: true
+});
+
+if (!gl) {
+    alert("WebGL is not supported!");
+}
+
+// --------------------------------
+// VERTEX SHADER
+// --------------------------------
+
+const vertexShaderSource = `
+attribute vec3 position;
+
+void main() {
+    gl_Position = vec4(
+        position.x,
+        position.y,
+        2.0 * position.z - 1.0,
+        1.0
+    );
+}
+`;
+
+// --------------------------------
+// FRAGMENT SHADER
+// --------------------------------
+
+const fragmentShaderSource = `
+precision mediump float;
+
+uniform vec4 objectColor;
+
+void main() {
+    gl_FragColor = objectColor;
+}
+`;
+
+// --------------------------------
+// COMPILE SHADER
+// --------------------------------
+
+function createShader(type, source) {
+
+    const shader = gl.createShader(type);
+
+    gl.shaderSource(shader, source);
+
+    gl.compileShader(shader);
+
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        console.error(gl.getShaderInfoLog(shader));
+        return null;
+    }
+
+    return shader;
+}
+
+const vertexShader = createShader(
+    gl.VERTEX_SHADER,
+    vertexShaderSource
+);
+
+const fragmentShader = createShader(
+    gl.FRAGMENT_SHADER,
+    fragmentShaderSource
+);
+
+// --------------------------------
+// CREATE PROGRAM
+// --------------------------------
+
+const program = gl.createProgram();
+
+gl.attachShader(program, vertexShader);
+gl.attachShader(program, fragmentShader);
+
+gl.linkProgram(program);
+
+gl.useProgram(program);
+
+// --------------------------------
+// GET ATTRIBUTE AND UNIFORM
+// --------------------------------
+
+const positionLocation =
+    gl.getAttribLocation(program, "position");
+
+const colorLocation =
+    gl.getUniformLocation(program, "objectColor");
+
+// --------------------------------
+// TRIANGLE DATA
+// --------------------------------
+
+const triangleVertices = new Float32Array([
+    -0.7, -0.6, 0,
+     0.7, -0.6, 0,
+     0.0,  0.7, 0
+]);
+
+const buffer = gl.createBuffer();
+
+gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+
+gl.bufferData(
+    gl.ARRAY_BUFFER,
+    triangleVertices,
+    gl.STATIC_DRAW
+);
+
+gl.enableVertexAttribArray(positionLocation);
+
+gl.vertexAttribPointer(
+    positionLocation,
+    3,
+    gl.FLOAT,
+    false,
+    0,
+    0
+);
+
+// --------------------------------
+// VARIABLES
+// --------------------------------
+
+let depthEnabled = true;
+
+let depthFunction = gl.LESS;
+
+let equalDepth = false;
+
+// --------------------------------
+// DRAW TRIANGLE
+// --------------------------------
+
+function drawTriangle(depth, color) {
+
+    // Update Z coordinate
+    triangleVertices[2] = depth;
+
+    triangleVertices[5] = depth;
+
+    triangleVertices[8] = depth;
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+
+    gl.bufferSubData(
+        gl.ARRAY_BUFFER,
+        0,
+        triangleVertices
+    );
+
+    gl.uniform4fv(colorLocation, color);
+
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+}
+
+// --------------------------------
+// DISPLAY FUNCTION
+// --------------------------------
+
+function display() {
+
+    gl.viewport(
+        0, 0,
+        canvas.width,
+        canvas.height
+    );
+
+    gl.clearColor(0.05, 0.05, 0.05, 1);
+
+    // Clear depth buffer
+    gl.clearDepth(
+        depthFunction === gl.GREATER ? 0.0 : 1.0
+    );
+
+    gl.clear(
+        gl.COLOR_BUFFER_BIT |
+        gl.DEPTH_BUFFER_BIT
+    );
+
+    // DEPTH TEST CONTROL
+
+    if (depthEnabled) {
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(depthFunction);
+    }
+    else {
+        gl.disable(gl.DEPTH_TEST);
+    }
+
+    // TRIANGLE A - DEPTH 0.8
+
+    drawTriangle(
+        0.8,
+        [1.0, 0.0, 0.0, 1.0]
+    );
+
+    // TRIANGLE B - DEPTH 0.2
+
+    drawTriangle(
+        equalDepth ? 0.8 : 0.2,
+        [0.0, 0.0, 1.0, 1.0]
+    );
+
+    updateInfo();
+
+}
+
+// --------------------------------
+// UPDATE INFORMATION
+// --------------------------------
+
+function updateInfo() {
+
+    let status = depthEnabled ? "Enabled" : "Disabled";
+
+    let func = document.getElementById("depthFunction").value;
+
+    let depthB = equalDepth ? "0.8 (Equal)" : "0.2";
+
+    document.getElementById("info").innerHTML =
+        "Depth Testing: " + status +
+        " | Function: " + func +
+        " | Triangle B Depth: " + depthB;
+
+}
+
+// --------------------------------
+// TASK 2: TOGGLE DEPTH TEST
+// --------------------------------
+
+function toggleDepth() {
+
+    depthEnabled = !depthEnabled;
+
+    display();
+
+}
+
+// --------------------------------
+// TASK 4: CHANGE DEPTH FUNCTION
+// --------------------------------
+
+function changeDepthFunction() {
+
+    let selected =
+        document.getElementById("depthFunction").value;
+
+    if (selected === "LESS") {
+        depthFunction = gl.LESS;
+    }
+
+    else if (selected === "LEQUAL") {
+        depthFunction = gl.LEQUAL;
+    }
+
+    else if (selected === "GREATER") {
+        depthFunction = gl.GREATER;
+    }
+
+    display();
+
+}
+
+// --------------------------------
+// EQUAL DEPTH TEST
+// --------------------------------
+
+function toggleEqualDepth() {
+
+    equalDepth = !equalDepth;
+
+    display();
+
+}
+
+// --------------------------------
+// START
+// --------------------------------
+
+gl.enable(gl.DEPTH_TEST);
+
+gl.depthFunc(gl.LESS);
+
+display();
+
+</script>
+
+</body>
+</html>

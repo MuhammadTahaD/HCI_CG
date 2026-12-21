@@ -1,0 +1,413 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CG Lab 13 - Boids Simulation</title>
+
+    <style>
+        body {
+            background: #202020;
+            color: white;
+            text-align: center;
+            font-family: Arial;
+        }
+
+        canvas {
+            background: #111;
+            border: 2px solid white;
+        }
+
+        button {
+            margin: 8px;
+            padding: 10px 18px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+<h2>Computer Graphics Lab 13 - Boids</h2>
+
+<canvas id="canvas" width="900" height="550"></canvas>
+
+<br>
+
+<button onclick="changeWeights()">Change Weights</button>
+<button onclick="toggleLeader()">Toggle Leader</button>
+<button onclick="toggleWind()">Toggle Wind</button>
+<button onclick="resetSimulation()">Reset</button>
+
+<p id="info"></p>
+
+<script>
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let separationWeight = 1.5;
+let alignmentWeight = 1.0;
+let cohesionWeight = 1.0;
+
+let leaderEnabled = true;
+let windEnabled = true;
+
+let windForceX = 0.03;
+let windForceY = 0.01;
+
+let leader = {
+    x: 450,
+    y: 275
+};
+
+let boids = [];
+
+// --------------------------------
+// BOID CLASS
+// --------------------------------
+
+class Boid {
+
+    constructor() {
+
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * canvas.height;
+
+        this.vx = Math.random() * 2 - 1;
+        this.vy = Math.random() * 2 - 1;
+
+    }
+
+    update() {
+
+        let separationX = 0;
+        let separationY = 0;
+        let separationCount = 0;
+
+        let alignmentX = 0;
+        let alignmentY = 0;
+
+        let cohesionX = 0;
+        let cohesionY = 0;
+
+        let count = 0;
+
+        for (let other of boids) {
+
+            if (other === this) continue;
+
+            let dx = this.x - other.x;
+            let dy = this.y - other.y;
+
+            let distance = Math.sqrt(dx * dx + dy * dy);
+
+            if (distance < 80 && distance > 0) {
+
+                count++;
+
+                // Separation
+                if (distance < 30) {
+                    separationX += dx / distance;
+                    separationY += dy / distance;
+                    separationCount++;
+                }
+
+                // Alignment
+                alignmentX += other.vx;
+                alignmentY += other.vy;
+
+                // Cohesion
+                cohesionX += other.x;
+                cohesionY += other.y;
+
+            }
+        }
+
+        if (count > 0) {
+
+            if (separationCount > 0) {
+                separationX /= separationCount;
+                separationY /= separationCount;
+            }
+
+            alignmentX /= count;
+            alignmentY /= count;
+            alignmentX -= this.vx;
+            alignmentY -= this.vy;
+
+            cohesionX = cohesionX / count - this.x;
+            cohesionY = cohesionY / count - this.y;
+
+            // Apply weights
+
+            this.vx += separationX * separationWeight * 0.05;
+
+            this.vy += separationY * separationWeight * 0.05;
+
+            this.vx += alignmentX * alignmentWeight * 0.01;
+
+            this.vy += alignmentY * alignmentWeight * 0.01;
+
+            this.vx += cohesionX * cohesionWeight * 0.0005;
+
+            this.vy += cohesionY * cohesionWeight * 0.0005;
+
+        }
+
+        // --------------------------------
+        // TASK 3: LEADER FOLLOWING
+        // --------------------------------
+
+        if (leaderEnabled) {
+
+            let followForceX = leader.x - this.x;
+            let followForceY = leader.y - this.y;
+
+            this.vx += followForceX * 0.002;
+            this.vy += followForceY * 0.002;
+
+        }
+
+        // --------------------------------
+        // TASK 5: WIND FORCE
+        // --------------------------------
+
+        if (windEnabled) {
+
+            this.vx += windForceX;
+            this.vy += windForceY;
+
+        }
+
+        // Limit speed
+
+        let speed = Math.sqrt(
+            this.vx * this.vx +
+            this.vy * this.vy
+        );
+
+        let maxSpeed = 3;
+
+        if (speed > maxSpeed) {
+
+            this.vx = (this.vx / speed) * maxSpeed;
+            this.vy = (this.vy / speed) * maxSpeed;
+
+        }
+
+        // Update position
+
+        this.x += this.vx;
+        this.y += this.vy;
+
+        // Screen boundaries
+
+        if (this.x > canvas.width) this.x = 0;
+        if (this.x < 0) this.x = canvas.width;
+
+        if (this.y > canvas.height) this.y = 0;
+        if (this.y < 0) this.y = canvas.height;
+
+    }
+
+    // --------------------------------
+    // TASK 2 & TASK 4: DRAW BOIDS
+    // --------------------------------
+
+    draw() {
+
+        let speed = Math.sqrt(
+            this.vx * this.vx +
+            this.vy * this.vy
+        );
+
+        // Color based on speed
+
+        ctx.fillStyle = speed > 2 ? "red" : "blue";
+
+        // Direction of triangle
+
+        let angle = Math.atan2(this.vy, this.vx);
+
+        ctx.save();
+
+        ctx.translate(this.x, this.y);
+        ctx.rotate(angle);
+
+        // Triangle instead of circle
+
+        ctx.beginPath();
+
+        ctx.moveTo(12, 0);
+        ctx.lineTo(-8, -6);
+        ctx.lineTo(-8, 6);
+
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+
+    }
+
+
+}
+
+// --------------------------------
+// CREATE BOIDS
+// --------------------------------
+
+function createBoids() {
+
+    boids = [];
+
+    for (let i = 0; i < 40; i++) {
+
+        boids.push(new Boid());
+
+    }
+
+}
+
+// --------------------------------
+// LEADER MOVEMENT
+// --------------------------------
+
+function updateLeader() {
+
+    if (leaderEnabled) {
+
+        leader.x += 1;
+
+        if (leader.x > canvas.width) {
+            leader.x = 0;
+        }
+
+    }
+
+}
+
+// --------------------------------
+// DRAW LEADER
+// --------------------------------
+
+function drawLeader() {
+
+    if (!leaderEnabled) return;
+
+    ctx.fillStyle = "yellow";
+
+    ctx.beginPath();
+
+    ctx.arc(leader.x, leader.y, 10, 0, Math.PI * 2);
+
+    ctx.fill();
+
+}
+
+// --------------------------------
+// TASK 1: CHANGE WEIGHTS
+// --------------------------------
+
+function changeWeights() {
+
+    separationWeight += 0.5;
+
+    alignmentWeight -= 0.2;
+
+    cohesionWeight += 0.5;
+
+    if (alignmentWeight < 0.2) {
+        alignmentWeight = 1.0;
+    }
+
+    document.getElementById("info").textContent =
+        "Separation: " + separationWeight +
+        " | Alignment: " + alignmentWeight +
+        " | Cohesion: " + cohesionWeight;
+
+}
+
+// --------------------------------
+// TOGGLE LEADER
+// --------------------------------
+
+function toggleLeader() {
+
+    leaderEnabled = !leaderEnabled;
+
+}
+
+// --------------------------------
+// TOGGLE WIND
+// --------------------------------
+
+function toggleWind() {
+
+    windEnabled = !windEnabled;
+
+}
+
+// --------------------------------
+// RESET
+// --------------------------------
+
+function resetSimulation() {
+
+    separationWeight = 1.5;
+    alignmentWeight = 1.0;
+    cohesionWeight = 1.0;
+
+    leaderEnabled = true;
+    windEnabled = true;
+
+    leader.x = 450;
+    leader.y = 275;
+
+    createBoids();
+
+    document.getElementById("info").textContent =
+        "Separation: " + separationWeight +
+        " | Alignment: " + alignmentWeight +
+        " | Cohesion: " + cohesionWeight;
+
+}
+
+// --------------------------------
+// ANIMATION LOOP
+// --------------------------------
+
+function animate() {
+
+    ctx.clearRect(
+        0, 0,
+        canvas.width,
+        canvas.height
+    );
+
+    updateLeader();
+
+    for (let boid of boids) {
+        boid.update();
+    }
+
+    for (let boid of boids) {
+        boid.draw();
+    }
+
+    drawLeader();
+
+    requestAnimationFrame(animate);
+
+}
+
+// START
+createBoids();
+document.getElementById("info").textContent =
+    "Separation: " + separationWeight +
+    " | Alignment: " + alignmentWeight +
+    " | Cohesion: " + cohesionWeight;
+animate();
+</script>
+
+</body>
+</html>
